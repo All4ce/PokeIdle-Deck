@@ -1,34 +1,37 @@
-# PokeIdle Deck · prévia
+# 🎴 PokéIdle Deck
 
-Aplicativo desktop independente que abre o [PokeIdle.io](https://pokeidle.io/app) em quatro abas do Electron. Cada aba mantém seu próprio perfil de navegação e exibe o nome e o nível do personagem após o login.
+### De fãs para fãs, feito especialmente para os amigos! 💙
 
-## Como executar
+O PokéIdle Deck nasceu como um pequeno projeto entre amigos que compartilham o gosto por Pokémon.
 
-Na pasta de trabalho original, abra `PokeIdle Deck Preview.exe` ou `Abrir PokeIdle Deck Preview.cmd`. Ambos podem usar o Electron já instalado na pasta pai.
+A ideia sempre foi simples: criar algo legal, compartilhar com a galera e tornar nossa experiência ainda mais divertida.
 
-Se mover a prévia para outro local, use Node.js 22.12 ou superior e pnpm 10 para instalar o Electron:
+Sem complicações, sem grandes pretensões. Apenas um projeto feito com carinho por quem gosta desse universo!
 
-```sh
-pnpm install --frozen-lockfile
-pnpm start
-```
+## 🚀 Como baixar e usar?
 
-Entre diretamente no jogo com uma conta por aba. A prévia guarda suas próprias sessões e preferências, separadas da versão anterior. O Deck lê o nome, o nível e o sprite exibidos no painel **Em campo** do PokeIdle.
+1. Acesse a página de [Releases](https://github.com/All4ce/PokeIdle-Deck/releases/latest).
+2. Baixe o arquivo `.exe` da versão mais recente.
+3. Execute o programa e divirta-se!
 
-Use **Multitela** para abrir a grade, **Foco** para ampliar um painel e **Suspender** para fechar a página e liberar seus recursos. O X remove a aba da interface. Suspender ou remover uma aba preserva os dados da sessão no perfil local.
+Sim, é só isso! ✨
 
-O rodapé mostra o tempo da sessão, o tempo acumulado com o Deck aberto e a memória dos processos Electron. Em **Sobre**, você pode registrar leituras comparáveis com uma conta aberta, quatro abertas ou uma aberta e três suspensas. A leitura soma os conjuntos de trabalho dos processos e pode incluir páginas de memória compartilhadas.
+## 📥 Download
 
-A recuperação automática usa o aviso oficial de versão do jogo e tenta novamente em falhas de carregamento. O Deck sinaliza quando o jogo pede login.
+[**⬇️ Baixar a versão mais recente**](https://github.com/All4ce/PokeIdle-Deck/releases/latest)
 
-A imagem do mascote acompanha esta prévia local. Confirme a permissão de uso antes de publicar a arte ou um executável que a inclua.
+## 💬 Feito para a galera
 
-## Verificação
+Encontrou algum bug ou tem alguma sugestão? Fique à vontade para compartilhar!
 
-```sh
-pnpm check
-```
+O projeto nasceu entre amigos, mas, se você chegou até aqui e também curte Pokémon, seja muito bem-vindo!
 
-## Licença
+## ❤️ Um pequeno projeto de fã
 
-O código do hub é disponibilizado sob a licença MIT. O jogo, suas marcas e seus conteúdos pertencem aos respectivos titulares. O uso do jogo segue os [termos do PokeIdle.io](https://pokeidle.io/termos).
+Este é um projeto independente, não oficial e sem afiliação com a Nintendo, Game Freak, Creatures Inc. ou The Pokémon Company.
+
+Pokémon e seus respectivos elementos pertencem aos seus legítimos proprietários.
+
+---
+
+**Feito por fãs, para fãs. E, acima de tudo, para os amigos.** ❤️
