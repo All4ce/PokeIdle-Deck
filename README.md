@@ -8,6 +8,8 @@ A ideia sempre foi simples: criar algo legal, compartilhar com a galera e tornar
 
 Sem complicações, sem grandes pretensões. Apenas um projeto feito com carinho por quem gosta desse universo!
 
+<img width="1919" height="1079" alt="image" src="https://github.com/user-attachments/assets/4ad7182b-19b1-48c9-8faa-1f08cc1577e0" />
+
 ## 🚀 Como baixar e usar?
 
 1. Acesse a página de [Releases](https://github.com/All4ce/PokeIdle-Deck/releases/latest).
