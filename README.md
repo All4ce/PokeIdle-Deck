@@ -11,7 +11,7 @@ Sem complicações, sem grandes pretensões. Apenas um projeto feito com carinho
 ## 🚀 Como baixar e usar?
 
 1. Acesse a página de [Releases](https://github.com/All4ce/PokeIdle-Deck/releases/latest).
-2. Baixe o arquivo `.exe` da versão mais recente.
+2. Baixe o ZIP em Assets, extraia todos os arquivos e abra PokeIdle Deck Preview.exe
 3. Execute o programa e divirta-se!
 
 Sim, é só isso! ✨
