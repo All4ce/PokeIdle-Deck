@@ -1,23 +1,27 @@
-# PokeIdle Hub
+# PokeIdle Deck · prévia
 
 Aplicativo desktop independente que abre o [PokeIdle.io](https://pokeidle.io/app) em quatro abas do Electron. Cada aba mantém seu próprio perfil de navegação e exibe o nome e o nível do personagem após o login.
 
 ## Como executar
 
-Va em Release e baixe a versao .zip do projeto e execute o arquivo .exe.
+Na pasta de trabalho original, abra `PokeIdle Deck Preview.exe` ou `Abrir PokeIdle Deck Preview.cmd`. Ambos podem usar o Electron já instalado na pasta pai.
 
-ou
-
-Com Node.js 22.12 ou superior e pnpm 10 instalados, execute na pasta do projeto:
+Se mover a prévia para outro local, use Node.js 22.12 ou superior e pnpm 10 para instalar o Electron:
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm start
 ```
 
-No Windows, também é possível abrir `Abrir PokeIdle Hub.cmd` depois de instalar as dependências.
+Entre diretamente no jogo com uma conta por aba. A prévia guarda suas próprias sessões e preferências, separadas da versão anterior. O Deck lê o nome, o nível e o sprite exibidos no painel **Em campo** do PokeIdle.
 
-Entre diretamente no jogo com uma conta por aba. As sessões ficam no diretório de dados local do Electron, fora do repositório. O hub lê o nome e o nível exibidos pelo jogo para atualizar as abas.
+Use **Multitela** para abrir a grade, **Foco** para ampliar um painel e **Suspender** para fechar a página e liberar seus recursos. O X remove a aba da interface. Suspender ou remover uma aba preserva os dados da sessão no perfil local.
+
+O rodapé mostra o tempo da sessão, o tempo acumulado com o Deck aberto e a memória dos processos Electron. Em **Sobre**, você pode registrar leituras comparáveis com uma conta aberta, quatro abertas ou uma aberta e três suspensas. A leitura soma os conjuntos de trabalho dos processos e pode incluir páginas de memória compartilhadas.
+
+A recuperação automática usa o aviso oficial de versão do jogo e tenta novamente em falhas de carregamento. O Deck sinaliza quando o jogo pede login.
+
+A imagem do mascote acompanha esta prévia local. Confirme a permissão de uso antes de publicar a arte ou um executável que a inclua.
 
 ## Verificação
 

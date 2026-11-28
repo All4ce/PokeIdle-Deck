@@ -1,6 +1,7 @@
 {
-  "name": "quatro-paineis",
-  "version": "0.1.0",
+  "name": "pokeidle-deck-preview",
+  "version": "0.2.0-preview.1",
+  "productName": "PokeIdle Deck",
   "private": true,
   "license": "MIT",
   "main": "main.cjs",

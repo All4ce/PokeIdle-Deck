@@ -1,9 +1,7 @@
-const { ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer } = require('electron');
 
-ipcRenderer.on('account-label', (_event, index, name, level) => {
-  const account = document.querySelectorAll('nav a')[index];
-  if (!account) return;
-  account.querySelector('.account-name').textContent = name || `Conta ${index + 1}`;
-  account.querySelector('.account-level').textContent = level ? `Nv ${level}` : '';
-  account.title = name ? `${name} · Nv ${level}` : '';
+contextBridge.exposeInMainWorld('deck', {
+  action: (action, id) => ipcRenderer.send('deck-action', action, id),
+  layout: (revision, rectangles) => ipcRenderer.send('deck-layout', revision, rectangles),
+  listen: (callback) => ipcRenderer.on('deck-state', (_event, state) => callback(state)),
 });

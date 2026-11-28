@@ -1,21 +1,49 @@
 <!doctype html>
 <html lang="pt-BR">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>PokeIdle Hub</title>
-    <link rel="stylesheet" href="/panel.css">
-    <script src="/panel.js" defer></script>
-  </head>
-  <body>
-    <header>
-      <div class="brand"><span class="mark" aria-hidden="true">P</span><h1>PokeIdle Hub</h1></div>
-      <nav aria-label="Contas do PokeIdle">
-        <a href="/conta/1" aria-current="true"><span class="account-name">Conta 1</span><span class="account-level"></span></a>
-        <a href="/conta/2"><span class="account-name">Conta 2</span><span class="account-level"></span></a>
-        <a href="/conta/3"><span class="account-name">Conta 3</span><span class="account-level"></span></a>
-        <a href="/conta/4"><span class="account-name">Conta 4</span><span class="account-level"></span></a>
-      </nav>
-    </header>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PokeIdle Deck</title>
+  <link rel="stylesheet" href="/panel.css">
+  <script src="/panel.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="mascot" aria-hidden="true"></span>
+      <h1>PokeIdle <b>Deck</b></h1>
+      <p class="project-notice">Projeto feito por fãs para fãs, sem fins lucrativos, não comercialize!</p>
+    </div>
+    <div class="toolbar" aria-label="Controles do Deck">
+      <button data-action="single" aria-pressed="true">Aba única</button>
+      <button data-action="grid" aria-pressed="false"><span aria-hidden="true">▦</span> Multitela</button>
+      <button data-action="about">Sobre</button>
+    </div>
+  </header>
+  <div class="account-bar">
+    <nav id="accounts" aria-label="Contas"></nav>
+    <button data-action="add" class="add" aria-label="Adicionar conta">+</button>
+    <span id="count"></span>
+  </div>
+  <main id="workspace"></main>
+  <footer>
+    <span id="ram" title="Soma do conjunto de trabalho dos processos do Electron">RAM —</span>
+    <span id="clock" title="Tempo com o Hub aberto">Tempo aberto —</span>
+    <button data-action="auto" id="auto" aria-pressed="true">Recuperação automática</button>
+    <span id="version" class="version"></span>
+  </footer>
+  <section id="about" aria-label="Sobre o PokeIdle Deck" hidden>
+    <div class="about-card">
+      <div class="about-heading"><span class="mascot" aria-hidden="true"></span><h2>PokeIdle Deck</h2></div>
+      <p><span class="flag" aria-label="Brasil" role="img"></span> De fãs para fãs, feito no Brasil.</p>
+      <p id="about-version"></p>
+      <button data-action="github">Abrir projeto no GitHub ↗</button>
+      <h3>Comparação de memória</h3>
+      <p class="muted">Aguarde o jogo estabilizar em cada cenário e registre a leitura.</p>
+      <dl id="samples"></dl>
+      <button data-action="sample">Registrar RAM atual</button>
+      <button data-action="about">Voltar ao Deck</button>
+    </div>
+  </section>
+</body>
 </html>
