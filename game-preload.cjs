@@ -17,6 +17,35 @@ if (process.isMainFrame && location.origin === 'https://pokeidle.io') {
     let spriteAttempts = 0;
     let spriteTimer;
 
+    function integerText(value) {
+      const text = value?.trim();
+      if (!text || !/^[0-9][0-9.,\s]*$/.test(text)) return null;
+      const parsed = Number(text.replace(/[.,\s]/g, ''));
+      return Number.isSafeInteger(parsed) ? parsed : null;
+    }
+
+    function reportFarm() {
+      if (hidden(nameElement) || !/^[A-Za-z0-9_]{3,16}$/.test(nameElement.textContent.trim())) return;
+      const items = [];
+      for (const [kind, id] of [['potion', 'auto-potion-opts'], ['ball', 'auto-ball-opts']]) {
+        for (const chip of document.querySelectorAll(`#${id} button.auto-chip[title]`)) {
+          const count = integerText(chip.querySelector('.q')?.textContent);
+          if (count !== null) items.push({ kind, name: chip.title.split(' — ')[0], count, selected: chip.classList.contains('on') });
+        }
+      }
+      const [hp, maxHp] = (activeCard?.querySelector('.barra.hp span')?.textContent ?? '').split('/').map(integerText);
+      const potionControl = document.querySelector('#auto-potion');
+      const automation = potionControl?.closest('.painel');
+      const threshold = automation?.querySelector('input.auto-limiar-barra[type="range"]');
+      ipcRenderer.send('deck-game', 'farm', {
+        items, hp, maxHp,
+        pokemon: activeCard?.querySelector('.ativo-nome')?.textContent.trim() ?? '',
+        gold: integerText(document.getElementById('tr-gold')?.textContent),
+        hunt: document.getElementById('hud-hunt')?.textContent.trim() ?? '',
+        threshold: threshold && potionControl.checked ? integerText(threshold.value) : null,
+      });
+    }
+
     function currentSprite() {
       const sprite = activeCard?.firstElementChild;
       if (!sprite || activeCard.classList.contains('vazio')) return '';
@@ -106,5 +135,7 @@ if (process.isMainFrame && location.origin === 'https://pokeidle.io') {
     });
     window.addEventListener('offline', () => ipcRenderer.send('deck-game', 'offline'));
     readInterface();
+    reportFarm();
+    setInterval(reportFarm, 10_000);
   }, { once: true });
 }

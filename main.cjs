@@ -2,6 +2,8 @@ const { readFile } = require('node:fs/promises');
 const { readFileSync, writeFileSync, renameSync, mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { performance } = require('node:perf_hooks');
+const { cleanSnapshot, cleanRule, recordFarm, summarizeFarm } = require('./farm.cjs');
+const { buyNpcItem, readGuide, readPokemonSheet, prepareHuntLink, confirmHuntLink, runPageAction } = require('./farm-actions.cjs');
 const { app, BaseWindow, Menu, WebContentsView, session, dialog, ipcMain, shell, nativeImage, net } = require('electron');
 
 const gameUrl = 'https://pokeidle.io/app';
@@ -12,7 +14,11 @@ const hubOrigin = new URL(hubUrl).origin;
 const profileCount = 4;
 const projectUrl = 'https://github.com/All4ce/PokeIdle-Deck';
 const retryDelays = [3_000, 10_000, 30_000];
-const previewData = join(app.getPath('appData'), 'PokeIdle Deck Preview');
+const huntCheckInterval = 120_000;
+const huntSwitchInterval = 600_000;
+const minimumHuntGain = 0.08;
+const formatHuntGain = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
+const previewData = join(app.getPath('appData'), 'PokeIdle Deck 0.3');
 mkdirSync(previewData, { recursive: true });
 app.setPath('userData', previewData);
 const assets = new Map([
@@ -149,13 +155,21 @@ async function createWindow() {
     ? saved.slots.filter((slot) => Number.isInteger(slot) && slot >= 0 && slot < profileCount)
     : [0, 1, 2, 3];
   const slots = new Set(validSlots);
-  const accounts = Array.from({ length: profileCount }, () => ({
+  const accounts = Array.from({ length: profileCount }, (_, index) => ({
     view: null, status: 'ready', name: '', level: '', sprite: '', retries: 0,
-    retryTimer: null, lastUpdate: -Infinity, fromLogin: false,
+    retryTimer: null, lastUpdate: -Infinity, fromLogin: false, farm: [],
+    farmRules: Object.fromEntries(Object.entries(saved.farmRules?.[index] ?? {}).slice(0, 100)
+      .filter(([key]) => key.length <= 160).map(([key, value]) => [key, cleanRule(value)])),
+    huntMode: ['xp', 'gold', 'shiny', 'net'].includes(saved.huntModes?.[index]) ? saved.huntModes[index] : '',
+    allowUnrankedHuntSwitch: saved.allowUnrankedHuntSwitch?.[index] === true,
+    huntSignature: '', huntChecked: -Infinity, lastSwitch: -Infinity, farmTask: false,
+    farmNotice: '', huntNotice: '', huntEconomy: new Map(),
   }));
   let focused = slots.values().next().value ?? null;
   let mode = saved.mode === 'grid' ? 'grid' : 'focus';
   let about = false;
+  let farmOpen = false;
+  let guideBusy = false;
   let layoutRevision = 0;
   let autoRefresh = saved.autoRefresh !== false;
   const started = performance.now();
@@ -179,11 +193,17 @@ async function createWindow() {
   function save() {
     try {
       writeFileSync(settingsPath + '.tmp', JSON.stringify({
-        slots: [...slots], mode, autoRefresh, samples,
+        slots: [...slots], mode, autoRefresh, samples, farmRules: accounts.map((entry) => entry.farmRules),
+        huntModes: accounts.map((entry) => entry.huntMode),
+        allowUnrankedHuntSwitch: accounts.map((entry) => entry.allowUnrankedHuntSwitch),
         totalMs: previousTime + Math.floor(performance.now() - started),
       }));
       renameSync(settingsPath + '.tmp', settingsPath);
-    } catch (error) { console.error('Falha ao salvar preferências:', error.code); }
+      return true;
+    } catch (error) {
+      console.error('Falha ao salvar preferências:', error.code);
+      return false;
+    }
   }
 
   function metrics() {
@@ -203,7 +223,13 @@ async function createWindow() {
         const { status, name, level, sprite, view } = accounts[id];
         return { id, status, name, level, sprite, opened: Boolean(view) };
       }),
-      focused, mode, about, autoRefresh, layoutRevision, version: app.getVersion(), samples,
+      focused, mode, about, farmOpen, autoRefresh, layoutRevision, version: app.getVersion(), samples,
+      farm: farmOpen && focused !== null ? summarizeFarm(accounts[focused].farm, accounts[focused].farmRules) : null,
+      farmControls: farmOpen && focused !== null ? {
+        huntMode: accounts[focused].huntMode, farmNotice: accounts[focused].farmNotice,
+        allowUnrankedHuntSwitch: accounts[focused].allowUnrankedHuntSwitch,
+        huntNotice: accounts[focused].huntNotice, busy: accounts[focused].farmTask,
+      } : null,
       ...metrics(),
     });
   }
@@ -220,6 +246,7 @@ async function createWindow() {
 
   function closeView(account) {
     stopRetry(account);
+    account.farm.length = 0;
     if (!account.view) return;
     const { view } = account;
     account.view = null;
@@ -291,10 +318,235 @@ async function createWindow() {
       new URL(frame.url).origin === origin);
   }
 
+  async function updateHunt(account, snapshot) {
+    const mode = account.huntMode;
+    const allowUnranked = account.allowUnrankedHuntSwitch;
+    const level = Number(account.level);
+    const timestamp = performance.now();
+    let netTarget = '';
+    if (mode === 'net') {
+      if (!snapshot.hunt || /escolha|choose/i.test(snapshot.hunt)) {
+        account.huntNotice = 'Para comparar lucro, comece uma caça e deixe o Deck medir.';
+        return;
+      }
+      const report = summarizeFarm(account.farm, account.farmRules);
+      const relevant = snapshot.items.filter(({ selected }) => selected)
+        .map(({ id }) => [id, account.farmRules[id]?.observedPrice ?? account.farmRules[id]?.price ?? null])
+        .sort(([left], [right]) => left.localeCompare(right));
+      const configuration = JSON.stringify([level, snapshot.pokemon, snapshot.threshold, relevant]);
+      if (report.durationMs < 600_000 || report.netPerHour === null) {
+        account.huntNotice = 'O modo lucro precisa de pelo menos 10 minutos por caça e preços dos consumíveis usados.';
+        return;
+      }
+      account.huntEconomy.set(snapshot.hunt, { configuration, net: report.netPerHour, at: timestamp });
+      while (account.huntEconomy.size > 24) account.huntEconomy.delete(account.huntEconomy.keys().next().value);
+      const candidate = [...account.huntEconomy.entries()].filter(([hunt, data]) => hunt !== snapshot.hunt &&
+        data.configuration === configuration && timestamp - data.at < 3_600_000)
+        .sort(([, left], [, right]) => right.net - left.net)[0];
+      if (!candidate || candidate[1].net - report.netPerHour < Math.max(1, Math.abs(report.netPerHour) * 0.08)) {
+        account.huntNotice = 'Caça mantida. Nenhum outro mapa medido nesta configuração tem lucro claramente maior.';
+        return;
+      }
+      netTarget = candidate[0];
+    }
+    const signature = JSON.stringify([mode, allowUnranked, level, snapshot.pokemon, snapshot.hunt, netTarget]);
+    if (guideBusy || !mode || !level || !snapshot.pokemon || account.huntSignature === signature ||
+        timestamp - account.huntChecked < huntCheckInterval || timestamp - account.lastSwitch < huntSwitchInterval) return;
+    account.huntChecked = timestamp;
+    account.farmTask = true;
+    guideBusy = true;
+    account.huntNotice = 'Consultando o /hunt…';
+    publish();
+    const contents = account.view.webContents;
+    let guide;
+    try {
+      const sheet = await runPageAction(contents, readPokemonSheet);
+      if (!sheet) {
+        account.huntNotice = 'Aguardando a ficha do Pokémon ativo e a interface livre.';
+        return;
+      }
+      guide = createView(session.fromPartition('farm-guide'), { backgroundThrottling: false });
+      guide.webContents.on('will-navigate', (event) => event.preventDefault());
+      guide.webContents.on('will-redirect', (event) => {
+        if (event.isMainFrame) event.preventDefault();
+      });
+      await guide.webContents.loadURL('https://pokeidleguide.io/#hunt');
+      const result = await runPageAction(guide.webContents, readGuide, {
+        sheet, level, goal: mode === 'net' ? 'gold' : mode, current: snapshot.hunt, target: netTarget,
+      });
+      if (!result?.name || typeof result.name !== 'string') {
+        account.huntNotice = 'O guia ainda não devolveu uma recomendação verificável.';
+        return;
+      }
+      const recommendationIsCurrent = () => {
+        const latest = account.farm.at(-1);
+        return account.view?.webContents === contents && account.huntMode === mode && Number(account.level) === level &&
+          account.allowUnrankedHuntSwitch === allowUnranked && latest?.pokemon === snapshot.pokemon && latest?.hunt === snapshot.hunt;
+      };
+      if (!recommendationIsCurrent()) return;
+      const missingFallback = mode !== 'net' && allowUnranked && result.comparison === 'missing';
+      if (mode !== 'net' && result.currentRank === 1) {
+        account.huntSignature = signature;
+        account.huntNotice = `Caça mantida: ${result.name} continua em primeiro no /hunt.`;
+      } else if (mode !== 'net' && result.comparison === 'compared' && result.gain < minimumHuntGain - 1e-9) {
+        account.huntSignature = signature;
+        account.huntNotice = `Caça mantida: ${result.name} tem ganho estimado de ${formatHuntGain.format(result.gain)}. O mínimo para trocar é 8%.`;
+      } else if (mode !== 'net' && !missingFallback && !['compared', 'no-current'].includes(result.comparison)) {
+        const reasons = {
+          missing: 'A caça atual não apareceu no ranking.',
+          ambiguous: 'O ranking retornou mais de uma opção para a caça atual.',
+          unreadable: 'O guia não mostrou taxas comparáveis para as duas caças.',
+        };
+        account.huntNotice = `Sugestão: ${result.name}. ${reasons[result.comparison] ?? 'Comparação indisponível.'} Nova tentativa em até cerca de 2 min.`;
+      } else if (!result.region) {
+        account.huntNotice = `Sugestão: ${result.name}. A região do destino não foi identificada. O Deck tentará de novo.`;
+      } else {
+        const destination = await runPageAction(contents, prepareHuntLink, {
+          name: result.name, region: result.region, level: result.level, trainerLevel: level, current: snapshot.hunt,
+        });
+        if (!recommendationIsCurrent()) return;
+        if (destination?.status !== 'ready' || !/^[a-z0-9][a-z0-9-]{0,79}$/.test(destination.slug)) {
+          const reasons = {
+            busy: 'Aguardando a tela principal de uma caça comum, sem janelas abertas.',
+            locked: 'Seu nível ainda não libera o destino.',
+            'unknown-map': 'Não consegui confirmar o destino no catálogo do jogo.',
+          };
+          account.huntNotice = `Sugestão: ${result.name}. ${reasons[destination?.status] ?? reasons['unknown-map']}`;
+          return;
+        }
+        const url = new URL(gameUrl);
+        url.searchParams.set('hunt', destination.slug);
+        account.lastSwitch = performance.now();
+        account.huntNotice = `Abrindo ${result.name} pelo atalho do jogo…`;
+        publish();
+        await contents.loadURL(url.href);
+        const switched = await runPageAction(contents, confirmHuntLink, {
+          name: result.name, level: result.level, slug: destination.slug,
+        });
+        if (switched) account.huntSignature = signature;
+        account.huntNotice = switched
+          ? missingFallback
+            ? `Caça alterada para ${result.name}. A caça anterior não constava no ranking.`
+            : `Caça alterada para ${result.name} por ${mode === 'net' ? 'lucro medido' : 'ranking do /hunt'}.`
+          : `Sugestão: ${result.name}. O jogo não confirmou o destino após a recarga.`;
+      }
+    } catch {
+      account.huntNotice = 'O /hunt ou o mapa do jogo não respondeu. Nenhuma troca foi confirmada.';
+    } finally {
+      if (guide && !guide.webContents.isDestroyed()) guide.webContents.close();
+      guideBusy = false;
+      account.farmTask = false;
+      publish();
+    }
+  }
+
+  async function updateFarm(account, snapshot) {
+    if (account.farmTask || !account.view) return;
+    let rearmed = false;
+    for (const item of snapshot.items) {
+      const rule = account.farmRules[item.id];
+      if (rule?.enabled && !rule.armed && !rule.uncertain && !rule.blocked && item.count >= rule.minimum) {
+        rule.armed = true;
+        rearmed = true;
+      }
+    }
+    if (rearmed && !save()) return;
+    const item = snapshot.items.find((entry) => {
+      const rule = account.farmRules[entry.id];
+      return rule?.enabled && rule.armed && !rule.uncertain && !rule.blocked && entry.count < rule.minimum &&
+        snapshot.gold !== null && snapshot.gold > rule.reserve && snapshot.gold >= (rule.waitForGold ?? 0);
+    });
+    if (!item) {
+      await updateHunt(account, snapshot);
+      return;
+    }
+    const rule = account.farmRules[item.id];
+    const contents = account.view.webContents;
+    account.farmTask = true;
+    rule.armed = false;
+    rule.uncertain = true;
+    try {
+      if (!save()) {
+        rule.armed = true;
+        rule.uncertain = false;
+        account.farmNotice = 'Configuração não gravada. Compra não iniciada.';
+        return;
+      }
+      const result = await runPageAction(contents, buyNpcItem, {
+        item, lot: rule.lot, price: rule.price, reserve: rule.reserve, minimum: rule.minimum,
+      });
+      if (account.farmRules[item.id] !== rule) return;
+      if (Number.isSafeInteger(result?.actualPrice) && result.actualPrice > 0) rule.observedPrice = result.actualPrice;
+      rule.uncertain = result?.status === 'unconfirmed' || !result;
+      if (result?.status === 'busy' || result?.status === 'enough') rule.armed = true;
+      if (result?.status === 'funds') {
+        rule.armed = true;
+        rule.waitForGold = Math.max(snapshot.gold + 1, rule.reserve + result.actualPrice * rule.lot);
+      }
+      if (result?.status === 'price' || result?.status === 'unavailable') rule.blocked = result.status;
+      if (result?.status === 'bought') rule.waitForGold = null;
+      const notices = {
+        busy: 'Aguardando fechar as janelas do jogo.',
+        enough: 'O estoque já está acima do limite de compra.',
+        unavailable: 'Não consegui identificar o item ou validar o botão de compra.',
+        price: 'O preço da loja ultrapassou o limite configurado.',
+        funds: 'O lote ultrapassa o saldo disponível ou a reserva mínima.',
+        unconfirmed: 'Compra sem confirmação. Confira a mochila antes de reativar.',
+      };
+      account.farmNotice = result?.status === 'bought'
+        ? `+ ${rule.lot} ${item.name} · ${result.actualPrice * rule.lot} ouro · estoque observado ${result.after}`
+        : notices[result?.status] ?? notices.unconfirmed;
+    } catch {
+      account.farmNotice = 'Compra sem confirmação. Confira a mochila antes de reativar.';
+    } finally {
+      save();
+      account.farmTask = false;
+      publish();
+    }
+  }
+
+  async function readShopPrices(account) {
+    if (account.farmTask || !account.view || account.status !== 'active') return;
+    account.farmTask = true;
+    account.farmNotice = 'Lendo a loja de itens…';
+    const contents = account.view.webContents;
+    publish();
+    try {
+      const result = await runPageAction(contents, buyNpcItem, { lookup: true });
+      let quoted = 0;
+      for (const entry of result?.entries ?? []) {
+        const item = account.farm.at(-1)?.items.find(({ kind, name }) => kind === entry.kind && name === entry.name);
+        if (!item) continue;
+        const rule = cleanRule(account.farmRules[item.id]);
+        rule.observedPrice = entry.amountGold;
+        rule.healing ??= entry.healing;
+        rule.healingPct = entry.healingPct;
+        account.farmRules[item.id] = cleanRule(rule);
+        quoted++;
+      }
+      account.farmNotice = quoted ? `Preços da loja atualizados para ${quoted} itens.`
+        : 'Feche as janelas do jogo e tente ler os preços novamente.';
+      save();
+    } catch {
+      account.farmNotice = 'A loja não respondeu à leitura de preços.';
+    } finally {
+      account.farmTask = false;
+      publish();
+    }
+  }
+
   function gameEvent(event, kind, payload) {
     const id = accounts.findIndex(({ view }) => view?.webContents === event.sender);
     if (id < 0 || !fromMainFrame(event, event.sender, gameOrigin)) return;
     const account = accounts[id];
+    if (kind === 'farm') {
+      const snapshot = cleanSnapshot(payload);
+      if (account.status === 'active' && snapshot) {
+        recordFarm(account.farm, snapshot, performance.now());
+        void updateFarm(account, snapshot).catch(() => {});
+      }
+      return;
+    }
     if (kind === 'character' && typeof payload?.name === 'string' && typeof payload.level === 'string' &&
         /^[A-Za-z0-9_]{3,16}$/.test(payload.name) && /^[1-9][0-9]{0,8}$/.test(payload.level)) {
       account.name = payload.name;
@@ -306,6 +558,7 @@ async function createWindow() {
       account.status = 'active';
       stopRetry(account);
     } else if (kind === 'login') {
+      account.farm.length = 0;
       account.status = 'login';
       account.name = '';
       account.level = '';
@@ -332,7 +585,7 @@ async function createWindow() {
     const [width, height] = window.getContentSize();
     accounts.forEach(({ view }, id) => {
       if (!view) return;
-      const cell = !about && slots.has(id) && (mode === 'grid' || focused === id)
+      const cell = !about && !farmOpen && slots.has(id) && (mode === 'grid' || focused === id)
         ? rectangles.find((entry) => entry?.id === id) : null;
       if (!cell || ![cell.x, cell.y, cell.width, cell.height].every(Number.isInteger) ||
           cell.x < 0 || cell.y < 85 || cell.width <= 0 || cell.height <= 0 ||
@@ -375,7 +628,14 @@ async function createWindow() {
     } else if (action === 'grid' || action === 'single') {
       mode = action === 'grid' ? 'grid' : 'focus';
     } else if (action === 'about') {
+      farmOpen = false;
       about = !about;
+    } else if (action === 'farm') {
+      about = false;
+      farmOpen = !farmOpen;
+    } else if (action === 'farm-prices' && focused !== null) {
+      void readShopPrices(accounts[focused]);
+      return;
     } else if (action === 'reload' && account?.view) {
       stopRetry(account);
       account.retries = 0;
@@ -407,6 +667,41 @@ async function createWindow() {
   }
 
   ipcMain.on('deck-action', toolbarAction);
+  function setFarmRule(event, id, itemId, values) {
+    if (!fromMainFrame(event, toolbar.webContents, hubOrigin) || !slots.has(id)) return;
+    const account = accounts[id];
+    const live = account.farm.at(-1);
+    if (account.farmTask || !live?.items.some(({ id: key }) => itemId === key)) return;
+    const prior = account.farmRules[itemId];
+    const rule = cleanRule({ ...values, observedPrice: prior?.observedPrice, healingPct: prior?.healingPct, captureHunt: live.hunt });
+    rule.enabled &&= rule.minimum > 0;
+    account.farmRules[itemId] = rule;
+    save();
+    publish();
+  }
+  ipcMain.on('deck-farm-rule', setFarmRule);
+  function setHuntMode(event, id, mode) {
+    if (!fromMainFrame(event, toolbar.webContents, hubOrigin) || !slots.has(id) ||
+        !['', 'xp', 'gold', 'shiny', 'net'].includes(mode)) return;
+    const account = accounts[id];
+    account.huntMode = mode;
+    account.huntSignature = '';
+    account.huntNotice = mode ? 'Aguardando a próxima leitura da ficha.' : '';
+    save();
+    publish();
+  }
+  ipcMain.on('deck-hunt-mode', setHuntMode);
+  function setUnrankedHuntSwitch(event, id, enabled) {
+    if (!fromMainFrame(event, toolbar.webContents, hubOrigin) || !slots.has(id) || typeof enabled !== 'boolean') return;
+    const account = accounts[id];
+    if (account.allowUnrankedHuntSwitch === enabled) return;
+    account.allowUnrankedHuntSwitch = enabled;
+    account.huntSignature = '';
+    if (account.huntMode && account.huntMode !== 'net') account.huntNotice = 'Configuração salva. Aguardando a próxima consulta ao /hunt.';
+    save();
+    publish();
+  }
+  ipcMain.on('deck-unranked-hunt-switch', setUnrankedHuntSwitch);
   ipcMain.on('deck-layout', placeGames);
   ipcMain.on('deck-game', gameEvent);
   window.on('resize', resizeToolbar);
@@ -417,6 +712,9 @@ async function createWindow() {
     clearInterval(saveTimer);
     save();
     ipcMain.removeListener('deck-action', toolbarAction);
+    ipcMain.removeListener('deck-farm-rule', setFarmRule);
+    ipcMain.removeListener('deck-hunt-mode', setHuntMode);
+    ipcMain.removeListener('deck-unranked-hunt-switch', setUnrankedHuntSwitch);
     ipcMain.removeListener('deck-layout', placeGames);
     ipcMain.removeListener('deck-game', gameEvent);
     accounts.forEach((account) => {

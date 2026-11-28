@@ -1,13 +1,13 @@
 {
-  "name": "pokeidle-deck-preview",
-  "version": "0.2.0-preview.1",
+  "name": "pokeidle-deck",
+  "version": "0.3.0",
   "productName": "PokeIdle Deck",
   "private": true,
   "license": "MIT",
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
-    "check": "node --check main.cjs && node --check panel.js && node --check game-preload.cjs && node --check toolbar-preload.cjs"
+    "check": "node --check main.cjs && node --check panel.js && node --check game-preload.cjs && node --check toolbar-preload.cjs && node --check farm.cjs && node --check farm-actions.cjs"
   },
   "devDependencies": {
     "electron": "45.5.0"

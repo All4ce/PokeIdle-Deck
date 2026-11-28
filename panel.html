@@ -17,6 +17,7 @@
     <div class="toolbar" aria-label="Controles do Deck">
       <button data-action="single" aria-pressed="true">Aba única</button>
       <button data-action="grid" aria-pressed="false"><span aria-hidden="true">▦</span> Multitela</button>
+      <button data-action="farm" aria-controls="farm" aria-pressed="false">Farm</button>
       <button data-action="about">Sobre</button>
     </div>
   </header>
@@ -43,6 +44,53 @@
       <dl id="samples"></dl>
       <button data-action="sample">Registrar RAM atual</button>
       <button data-action="about">Voltar ao Deck</button>
+    </div>
+  </section>
+  <section id="farm" aria-labelledby="farm-title" hidden>
+    <div class="farm-card">
+      <div class="farm-heading"><h2 id="farm-title">Farm</h2><button data-action="farm">Voltar ao Deck</button></div>
+      <p id="farm-context" class="muted"></p>
+      <section class="farm-step">
+        <h3>1. Escolha onde caçar</h3>
+        <label for="farm-hunt-mode">Troca automática por conta</label>
+        <select id="farm-hunt-mode">
+          <option value="">Desligada</option>
+          <option value="xp">Automatizado · XP por hora</option>
+          <option value="gold">Automatizado · Ouro por hora</option>
+          <option value="shiny">Automatizado · Shiny por hora</option>
+          <option value="net">Automatizado · Lucro medido por hora</option>
+        </select>
+        <p class="muted">Ao ativar, o Deck envia a ficha do Pokémon e o nível do treinador ao /hunt. Quando as duas caças têm taxas comparáveis no ranking, a troca exige uma vantagem de pelo menos 8%.</p>
+        <label class="farm-hunt-fallback"><input id="farm-hunt-fallback" type="checkbox"> Se a caça atual estiver ausente do ranking, ir para a melhor caça liberada</label>
+        <p id="farm-hunt-notice" class="farm-note" aria-live="polite"></p>
+      </section>
+      <section class="farm-step">
+        <h3>2. Acompanhe o resultado da caça</h3>
+      <dl id="farm-rates"></dl>
+      <p class="muted">As taxas usam variações observadas de saldo e estoque. Compras, vendas e outras movimentações simultâneas podem afetar a estimativa.</p>
+      <p id="farm-potion" class="muted"></p>
+        <p id="farm-ball" class="muted"></p>
+      </section>
+      <section class="farm-step">
+        <h3>3. Configure a reposição</h3>
+        <button data-action="farm-prices">Ler preços e cura da loja</button>
+        <p class="muted">Escolha um item, informe o mínimo e quantas unidades comprar por vez. Exemplo: com mínimo de 100 e lote de 100, cair para 95 dispara uma compra de +100.</p>
+        <p id="farm-buy-notice" class="farm-note" aria-live="polite"></p>
+      <div id="farm-inventory" class="farm-inventory"></div>
+      <form id="farm-rule" hidden>
+        <h3 id="farm-item-name"></h3>
+        <label>1. Quantas unidades você quer ter no mínimo? <input name="minimum" type="number" min="1" max="1000000" required></label>
+        <label>2. Quantas unidades comprar ao ficar abaixo do mínimo? <input name="lot" type="number" min="1" max="1000000" required></label>
+        <label>3. Teto de ouro por unidade (opcional) <input name="price" type="number" min="1" max="1000000000"></label>
+        <label>Quanto ouro deve sobrar após a compra? <input name="reserve" type="number" min="0" max="1000000000"></label>
+        <label id="farm-healing-label">HP que esta poção recupera <input name="healing" type="number" min="1" max="1000000"></label>
+        <label id="farm-capture-label">Chance estimada de captura nesta caça (%) <input name="capturePct" type="number" min="0.01" max="100" step="0.01"></label>
+        <label class="farm-enable"><input name="enabled" type="checkbox"> Ativar compra automática com ouro para este item</label>
+        <p id="farm-rule-example"></p>
+        <button type="submit">Salvar configuração</button>
+        <button type="button" id="farm-cancel">Cancelar</button>
+      </form>
+      </section>
     </div>
   </section>
 </body>
