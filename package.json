@@ -1,0 +1,14 @@
+{
+  "name": "quatro-paineis",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "check": "node --check main.cjs && node --check panel.js && node --check game-preload.cjs && node --check toolbar-preload.cjs"
+  },
+  "devDependencies": {
+    "electron": "45.5.0"
+  }
+}

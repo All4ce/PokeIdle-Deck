@@ -1,0 +1,49 @@
+:root {
+  color-scheme: dark;
+  font: 14px system-ui, sans-serif;
+  background: #10151f;
+  color: #eff5ff;
+}
+
+body { margin: 0; }
+header, .brand, nav { display: flex; align-items: center; }
+header {
+  box-sizing: border-box;
+  height: 76px;
+  gap: clamp(16px, 4vw, 48px);
+  padding: 0 22px;
+  border-bottom: 1px solid #303d50;
+}
+.brand { gap: 10px; white-space: nowrap; }
+.mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #91efbd;
+  color: #10251c;
+  font-size: 18px;
+  font-weight: 800;
+}
+h1 { margin: 0; font-size: 16px; }
+nav { gap: 6px; min-width: 0; }
+a {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  padding: 9px 13px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #b5c1d5;
+  text-decoration: none;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.account-name { overflow: hidden; text-overflow: ellipsis; }
+.account-level { font-size: 12px; }
+.account-level:empty { display: none; }
+a:hover { background: #202a39; color: #eff5ff; }
+a[aria-current] { color: #a1f1c7; background: #1c322d; border-color: #426c5a; }
+a:focus-visible { outline: 2px solid #91efbd; outline-offset: 2px; }
