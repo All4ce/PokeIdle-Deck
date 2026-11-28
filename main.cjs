@@ -1,9 +1,10 @@
 const { readFile } = require('node:fs/promises');
 const { join } = require('node:path');
-const { app, BaseWindow, Menu, WebContentsView, session, dialog, ipcMain } = require('electron');
+const { app, BaseWindow, Menu, WebContentsView, session, dialog, ipcMain, shell } = require('electron');
 
 const gameUrl = 'https://pokeidle.io/app';
 const gameOrigin = new URL(gameUrl).origin;
+const discordOrigin = 'https://discord.com';
 const hubUrl = 'https://hub.invalid/';
 const hubOrigin = new URL(hubUrl).origin;
 const toolbarHeight = 76;
@@ -66,17 +67,49 @@ function createToolbar(selectProfile) {
   return toolbar;
 }
 
-function createGameView(number) {
+function createGameView(number, window) {
   const view = createView(session.fromPartition(`persist:pokeidle-${number}`), {
     backgroundThrottling: false,
     preload: join(__dirname, 'game-preload.cjs'),
   });
+  let discordLogin = false;
+  let googlePromptOpen = false;
   const restrictNavigation = (event) => {
-    if (new URL(event.url).origin !== gameOrigin) event.preventDefault();
+    const { origin, pathname } = new URL(event.url);
+    if (origin === gameOrigin && pathname === '/auth/google') {
+      event.preventDefault();
+      if (googlePromptOpen) return;
+      googlePromptOpen = true;
+      dialog.showMessageBox(window, {
+        type: 'info',
+        title: 'Login com Google',
+        message: 'O Google exige um navegador externo para este login.',
+        detail: 'Você pode jogar pelo navegador ou entrar com usuário e senha no Hub, se tiver uma senha do PokeIdle. A sessão do navegador fica separada da sessão do Hub.',
+        buttons: ['Voltar', 'Abrir PokeIdle no navegador'],
+        defaultId: 0,
+        cancelId: 0,
+      }).then(({ response }) => {
+        if (response === 1) return shell.openExternal(gameUrl);
+      }).catch(() => {
+        if (!window.isDestroyed()) dialog.showErrorBox('PokeIdle Hub', 'Não foi possível abrir o navegador.');
+      }).finally(() => {
+        googlePromptOpen = false;
+      });
+      return;
+    }
+    if (origin === gameOrigin) {
+      if (pathname === '/auth/discord') discordLogin = true;
+      return;
+    }
+    if (!discordLogin || origin !== discordOrigin) event.preventDefault();
   };
   view.webContents.on('will-navigate', restrictNavigation);
   view.webContents.on('will-redirect', (event) => {
     if (event.isMainFrame) restrictNavigation(event);
+  });
+  view.webContents.on('did-navigate', (_event, url) => {
+    const { origin, pathname } = new URL(url);
+    if (origin === gameOrigin && pathname !== '/auth/discord') discordLogin = false;
   });
   return view;
 }
@@ -92,7 +125,7 @@ async function createWindow() {
     backgroundColor: '#10151f',
     show: false,
   });
-  const games = Array.from({ length: profileCount }, (_, index) => createGameView(index + 1));
+  const games = Array.from({ length: profileCount }, (_, index) => createGameView(index + 1, window));
   const toolbar = createToolbar((index) => {
     games.forEach((view, i) => view.setVisible(i === index));
   });
