@@ -120,6 +120,31 @@ async function readGuide({ sheet, level, goal, current, target }) {
     const match = text.match(/(?:nível|level|nv\.?|lv\.?)\s*([0-9][\d.,]*)/i);
     return match ? Number(match[1].replace(/[.,]/g, '')) : null;
   };
+  function catalogMatch(hunts, name, level, regionText = '') {
+    const matches = hunts.filter((hunt) => hunt && typeof hunt.nome === 'string' &&
+      bareName(hunt.nome) === bareName(name) && Number.isSafeInteger(hunt.nivel) && hunt.nivel === level &&
+      typeof hunt.regiao === 'string' && /^[a-z0-9][a-z0-9_-]{0,79}$/.test(hunt.regiao) &&
+      typeof hunt.slug === 'string' && /^[a-z0-9][a-z0-9_-]{0,79}$/.test(hunt.slug));
+    const regionWords = regionText.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().match(/[a-z0-9_-]+/g) ?? [];
+    const regional = matches.filter(({ regiao }) => regionWords.includes(regiao));
+    if (regional.length === 1) return regional[0];
+    if (!regional.length && matches.length === 1) return matches[0];
+    return null;
+  }
+  let catalogRequest;
+  async function attachCatalog(result, rankDetails) {
+    catalogRequest ??= fetch('/data/jogo/hunts.json', {
+      credentials: 'omit', redirect: 'error', cache: 'no-cache', signal: AbortSignal.timeout(5000),
+    }).then((response) => response.ok ? response.json() : null).catch(() => null);
+    const catalog = await catalogRequest;
+    if (catalog?.provisorio !== false || !Array.isArray(catalog.hunts)) return { ...result, catalogStatus: 'unavailable' };
+    const destination = catalogMatch(catalog.hunts, result.name, result.level, rankDetails);
+    if (!destination) return { ...result, catalogStatus: 'unknown-map' };
+    const currentLevel = mapLevel(current);
+    const knownCurrent = currentLevel !== null && catalog.hunts.some((hunt) => hunt &&
+      typeof hunt.nome === 'string' && bareName(hunt.nome) === bareName(current) && hunt.nivel === currentLevel);
+    return { ...result, catalogStatus: 'ready', region: destination.regiao, slug: destination.slug, knownCurrent };
+  }
   const findHunt = (rows, text) => {
     const sameName = rows.filter((row) => bareName(nameOf(row)) === bareName(text));
     const level = mapLevel(text);
@@ -164,22 +189,22 @@ async function readGuide({ sheet, level, goal, current, target }) {
     }
     const best = matches[0];
     const previous = sameHunt.length === 1 ? sameHunt[0] : null;
-    const region = best.querySelector('.xpc-hunt-texto small')?.innerText.match(/\b(Kanto|Outland|Johto|Hoenn|Sinnoh|Unova|Kalos|Alola|Galar|Paldea)\b/i)?.[1] ?? '';
+    const rankDetails = best.querySelector('.xpc-hunt-texto small')?.innerText ?? '';
     const topRate = rate(best);
     const currentRate = rate(previous);
     const gain = previous && Number.isFinite(topRate) && Number.isFinite(currentRate) && currentRate > 0
       ? topRate / currentRate - 1 : null;
-    const result = { name: nameOf(best), region, level: mapLevel(best.querySelector('.xpc-hunt-texto small')?.innerText ?? ''),
+    const result = { name: nameOf(best), level: mapLevel(rankDetails),
       currentRank: previous ? rows.indexOf(previous) + 1 : null, gain,
       comparison: !hasCurrent ? 'no-current' : sameHunt.length > 1 ? 'ambiguous' :
         !previous ? 'missing' : gain === null ? 'unreadable' : 'compared' };
     if (result.comparison === 'missing' && more && pages < 8) {
-      fallback = result;
+      fallback = { result, rankDetails };
       continue;
     }
-    return result;
+    return attachCatalog(result, rankDetails);
   }
-  return fallback;
+  return fallback ? attachCatalog(fallback.result, fallback.rankDetails) : null;
 }
 
 async function readPokemonSheet() {
@@ -208,34 +233,18 @@ async function readPokemonSheet() {
   }
 }
 
-async function prepareHuntLink({ name, region, level, trainerLevel, current }) {
+function prepareHuntLink({ slug, level, trainerLevel, current, knownCurrent }) {
   if (location.origin !== 'https://pokeidle.io' || location.pathname !== '/app') return { status: 'busy' };
-  const normalize = (value) => String(value ?? '').trim().normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
   const hud = () => document.querySelector('#hud-hunt')?.textContent.trim();
   const activeModal = () => [...document.querySelectorAll('.modal')].some((node) =>
     !node.closest('.hidden, [hidden]') && node.getClientRects().length > 0);
-  if (hud() !== current || activeModal() || !Number.isInteger(level) || level < 1) return { status: 'busy' };
-  const response = await fetch('/assets/world/map-markers.json', {
-    credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(5000),
-  });
-  if (!response.ok) return { status: 'unknown-map' };
-  const { hunts } = await response.json();
-  if (!Array.isArray(hunts)) return { status: 'unknown-map' };
-  const currentName = normalize(current.split(/\s+[·—–-]\s+/)[0]);
-  const currentLevelText = current.match(/(?:nível|level|nv\.?|lv\.?)\s*([\d.,]+)/i)?.[1];
-  const currentLevel = currentLevelText ? Number(currentLevelText.replace(/[.,]/g, '')) : null;
-  const isRegularHunt = currentLevel !== null && hunts.some((hunt) =>
-    normalize(hunt?.name) === currentName && hunt.level === currentLevel);
-  if ((!isRegularHunt && !/^(?:escolha um mapa|choose a map)/i.test(current)) ||
-      hud() !== current || activeModal() ||
+  if ((!knownCurrent && !/^(?:escolha um mapa|choose a map)/i.test(current)) || hud() !== current || activeModal() ||
       Number(document.querySelector('#tr-level')?.textContent.replace(/[.,\s]/g, '')) !== trainerLevel) {
     return { status: 'busy' };
   }
-  const matches = hunts.filter((hunt) => normalize(hunt?.name) === normalize(name) &&
-    normalize(hunt.area) === normalize(region) && hunt.level === level && /^[a-z0-9][a-z0-9-]{0,79}$/.test(hunt.slug));
-  if (matches.length !== 1) return { status: 'unknown-map' };
-  if (matches[0].level > trainerLevel) return { status: 'locked' };
-  return { status: 'ready', slug: matches[0].slug };
+  if (!Number.isSafeInteger(level) || level < 1 || !/^[a-z0-9][a-z0-9_-]{0,79}$/.test(slug)) return { status: 'unknown-map' };
+  if (level > trainerLevel) return { status: 'locked' };
+  return { status: 'ready', slug };
 }
 
 async function confirmHuntLink({ name, level, slug }) {

@@ -398,18 +398,23 @@ async function createWindow() {
           unreadable: 'O guia não mostrou taxas comparáveis para as duas caças.',
         };
         account.huntNotice = `Sugestão: ${result.name}. ${reasons[result.comparison] ?? 'Comparação indisponível.'} Nova tentativa em até cerca de 2 min.`;
-      } else if (!result.region) {
-        account.huntNotice = `Sugestão: ${result.name}. A região do destino não foi identificada. O Deck tentará de novo.`;
+      } else if (result.catalogStatus !== 'ready') {
+        const cause = result.catalogStatus === 'unavailable'
+          ? 'O catálogo de caças do guia está indisponível ou provisório.'
+          : 'O guia não forneceu um destino único para esse nome, região e nível.';
+        account.huntNotice = `Sugestão: ${result.name}. ${cause} O Deck tentará de novo.`;
       } else {
         const destination = await runPageAction(contents, prepareHuntLink, {
-          name: result.name, region: result.region, level: result.level, trainerLevel: level, current: snapshot.hunt,
+          slug: result.slug, level: result.level, trainerLevel: level,
+          current: snapshot.hunt, knownCurrent: result.knownCurrent,
         });
         if (!recommendationIsCurrent()) return;
-        if (destination?.status !== 'ready' || !/^[a-z0-9][a-z0-9-]{0,79}$/.test(destination.slug)) {
+        if (destination?.status !== 'ready' || typeof destination.slug !== 'string' ||
+            !/^[a-z0-9][a-z0-9_-]{0,79}$/.test(destination.slug)) {
           const reasons = {
             busy: 'Aguardando a tela principal de uma caça comum, sem janelas abertas.',
             locked: 'Seu nível ainda não libera o destino.',
-            'unknown-map': 'Não consegui confirmar o destino no catálogo do jogo.',
+            'unknown-map': 'O identificador ou o nível do destino é inválido.',
           };
           account.huntNotice = `Sugestão: ${result.name}. ${reasons[destination?.status] ?? reasons['unknown-map']}`;
           return;
