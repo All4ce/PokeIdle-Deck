@@ -1,8 +1,8 @@
-# 🎴 PokéIdle Deck
+# 🎴 PokéIdle Deck for pokeidle.io
 
 ### De fãs para fãs, feito especialmente para os amigos! 💙
 
-O PokéIdle Deck nasceu como um pequeno projeto entre amigos que compartilham o gosto por Pokémon.
+O PokéIdle Deck nasceu como um pequeno projeto entre amigos que compartilham o gosto por Pokémon, e principalmente para jogar o jogo [pokeidle.io](https://pokeidle.io/app)
 
 A ideia sempre foi simples: criar algo legal, compartilhar com a galera e tornar nossa experiência ainda mais divertida.
 
