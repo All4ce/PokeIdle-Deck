@@ -1,10 +1,12 @@
-# 🎴 PokéIdle Deck
+# 🎴 PokéIdle Deck para PokéIdle.io
 
-**De fãs para fãs, feito especialmente para os amigos! 💙**
+**Até quatro contas do PokéIdle.io em uma janela no Windows.**
 
-PokéIdle Deck é um aplicativo para Windows que reúne até quatro contas do [PokéIdle.io](https://pokeidle.io/app) na mesma janela. Cada conta tem seu próprio perfil de navegação e suas configurações de Farm.
+O **PokéIdle Deck** é um aplicativo gratuito para jogar [PokéIdle.io](https://pokeidle.io/app) em **Aba única** ou **Multitela**. Você pode verificar a melhor caça no `/hunt`, configurar a reposição de poções e Pokébolas e controlar as automações de cada conta separadamente.
 
-**[⬇️ Baixar o PokéIdle Deck v0.3.8 para Windows x64](https://github.com/All4ce/PokeIdle-Deck/releases/tag/0.3.8)**
+**[⬇️ Baixar PokéIdle Deck v0.3.8 · Windows x64](https://github.com/All4ce/PokeIdle-Deck/releases/tag/0.3.8)**
+
+[Funcionalidades](#o-que-o-deck-faz) · [Capturas de tela](#capturas-de-tela) · [Código-fonte](#executar-pelo-código-fonte)
 
 ## Como instalar
 
@@ -18,7 +20,8 @@ O ZIP já inclui o Electron. O executável é distribuído sem assinatura digita
 
 ### Contas e interface
 
-- **Aba única e Multitela.** Alterne entre o foco em uma conta e a grade com até quatro contas. Adicione, remova ou suspenda contas pelo painel. Suspender fecha a página e libera recursos. A sessão permanece no perfil local enquanto for válida.
+- **Aba única e Multitela.** Alterne entre o foco em uma conta e a grade com até quatro contas. O Deck reabre as contas que estavam abertas na última sessão e reutiliza os logins que continuam válidos.
+- **Pausa por conta.** Suspenda uma conta para liberar recursos ou use **Pausar outras** para manter apenas a selecionada em execução. As contas suspensas voltam a rodar quando você as reativa.
 - **Identificação por conta.** Veja o nome e o nível do treinador, o sprite do Pokémon ativo quando disponível e o total de Pokémon protegidos contra venda que estão fora da equipe.
 - **Tema e acompanhamento.** Alterne entre o tema claro e o Vampire no rodapé. O painel também mostra o tempo aberto, o tempo acumulado e o uso de memória. Em **Sobre**, você pode registrar amostras de RAM para comparar cenários.
 - **Recuperação automática.** Quando ativada, tenta abrir novamente uma página que falhou ao carregar e reage ao aviso oficial de atualização do jogo.
@@ -27,12 +30,10 @@ O ZIP já inclui o Electron. O executável é distribuído sem assinatura digita
 
 | Função | Como funciona |
 | --- | --- |
-| **Rota de progressão** | Defina uma meta de nível e consulte a melhor caça liberada para o Pokémon ativo. Quando há dados comparáveis, o Deck mostra o XP/h estimado e a diferença para a caça atual. |
-| **Verificação e troca de caça** | Consulte a caça manualmente ou habilite a troca automática por XP/h, ouro/h, shiny/h ou lucro. Quando o ranking permite comparar duas caças, a troca pede pelo menos 8% de ganho. O modo lucro compara medições já feitas pelo Deck. |
+| **Verificação e troca de caça** | Use **Verificar caça** ou habilite a troca automática por XP/h, ouro/h, shiny/h ou lucro. A troca espera o jogo liberar a saída do combate. Quando o ranking permite comparar duas caças, a troca pede pelo menos 8% de ganho. O modo lucro compara medições já feitas pelo Deck. |
 | **Prey** | Considera as cartelas ativas na análise. O gerenciamento opcional pode usar roletadas gratuitas e escolher um alvo quando o ganho estimado atingir o limite. Cartelas de Spawn ficam para decisão manual. |
 | **Captura acessível** | Ao ativar, o Deck usa o controle de captura do jogo para solicitar um lançamento por oportunidade. Você escolhe a Pokébola no Deck ou segue a seleção do jogo. |
 | **Estoque e reposição** | Acompanhe poções e Pokébolas. Ligue ou desligue a reposição por item no botão **ON/OFF** e ajuste estoque mínimo, lote, reserva de ouro e teto de preço. |
-| **Resultados da caça** | Veja saldo, consumo e lucro líquido estimado por hora. O Farm pode ler preços da loja e comparar o custo de poções e Pokébolas quando os dados necessários estiverem disponíveis. |
 
 Ao consultar o [guia de caça](https://pokeidleguide.io/#hunt), o Deck envia a ficha do Pokémon ativo e o nível do treinador. O jogo decide o resultado de capturas e confirma as ações realizadas.
 
@@ -63,3 +64,5 @@ O Electron pode baixar o binário da versão fixada na primeira execução. Os p
 Encontrou um bug ou tem uma sugestão? Abra uma [issue no GitHub](https://github.com/All4ce/PokeIdle-Deck/issues).
 
 O código do Deck é distribuído sob a [licença MIT](LICENSE). Este é um projeto independente, feito por fãs e sem afiliação com Nintendo, Game Freak, Creatures Inc. ou The Pokémon Company. Pokémon e seus elementos pertencem a seus respectivos titulares.
+
+**Feito no Brasil, de fãs para fãs. 🇧🇷**
