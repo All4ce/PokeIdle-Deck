@@ -4,11 +4,11 @@
 
 PokéIdle Deck é um aplicativo para Windows que reúne até quatro contas do [PokéIdle.io](https://pokeidle.io/app) na mesma janela. Cada conta tem seu próprio perfil de navegação e suas configurações de Farm.
 
-**[⬇️ Baixar o PokéIdle Deck v0.3.3 para Windows x64](https://github.com/All4ce/PokeIdle-Deck/releases/tag/v0.3.3)**
+**[⬇️ Baixar o PokéIdle Deck v0.3.8 para Windows x64](https://github.com/All4ce/PokeIdle-Deck/releases/tag/v0.3.8)**
 
 ## Como instalar
 
-1. Em **Assets**, baixe `PokeIdle-Deck-v0.3.3-Windows-x64.zip`.
+1. Em **Assets**, baixe `PokeIdle-Deck-v0.3.8-Windows-x64.zip`.
 2. Extraia todos os arquivos para uma pasta.
 3. Abra **PokeIdle Deck.exe** e entre no jogo pela conta selecionada.
 
